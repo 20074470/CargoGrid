@@ -99,12 +99,8 @@ jobs:
 
     - uses: aws-actions/amazon-ecr-login@v2
 
-    - name: Build and push backend image
-      run: |
-        docker build -t "$REGISTRY/cargogrid/backend:$TAG" backend
-        docker push "$REGISTRY/cargogrid/backend:$TAG"
+    - name: Build or promote backend image
+      run: bash scripts/build-or-promote.sh backend
 
-    - name: Build and push frontend image
-      run: |
-        docker build -t "$REGISTRY/cargogrid/frontend:$TAG" frontend
-        docker push "$REGISTRY/cargogrid/frontend:$TAG"
+    - name: Build or promote frontend image
+      run: bash scripts/build-or-promote.sh frontend
