@@ -12,7 +12,7 @@
           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com"
         },
         "StringLike": {
-          "token.actions.githubusercontent.com:sub": "repo:20074470/CargoGrid:*"
+          "token.actions.githubusercontent.com:sub": "repo:20074470@255190523/CargoGrid@1493857679:*"
         }
       }
     }
