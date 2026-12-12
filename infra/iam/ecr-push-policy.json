@@ -17,7 +17,8 @@
         "ecr:CompleteLayerUpload",
         "ecr:PutImage",
         "ecr:BatchGetImage",
-        "ecr:GetDownloadUrlForLayer"
+        "ecr:GetDownloadUrlForLayer",
+        "ecr:DescribeImages"
       ],
       "Resource": "arn:aws:ecr:eu-north-1:397379012931:repository/cargogrid/*"
     }
