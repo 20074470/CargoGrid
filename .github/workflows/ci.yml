@@ -73,3 +73,38 @@ jobs:
 
     - name: Production build
       run: npm run build
+
+
+  build-push:
+    name: Build & push images
+    needs: [backend-test, frontend-test]
+    if: >-
+      !failure() && !cancelled() &&
+      github.event_name == 'push' &&
+      contains(fromJSON('["dev", "staging", "main"]'), github.ref_name)
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      REGISTRY: 397379012931.dkr.ecr.eu-north-1.amazonaws.com
+      TAG: ${{ github.sha }}
+    steps:
+    - uses: actions/checkout@v5
+
+    - uses: aws-actions/configure-aws-credentials@v4
+      with:
+        role-to-assume: arn:aws:iam::397379012931:role/GitHubActions-CargoGrid
+        aws-region: eu-north-1
+
+    - uses: aws-actions/amazon-ecr-login@v2
+
+    - name: Build and push backend image
+      run: |
+        docker build -t "$REGISTRY/cargogrid/backend:$TAG" backend
+        docker push "$REGISTRY/cargogrid/backend:$TAG"
+
+    - name: Build and push frontend image
+      run: |
+        docker build -t "$REGISTRY/cargogrid/frontend:$TAG" frontend
+        docker push "$REGISTRY/cargogrid/frontend:$TAG"
