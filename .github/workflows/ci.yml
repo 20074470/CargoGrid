@@ -104,3 +104,51 @@ jobs:
 
     - name: Build or promote frontend image
       run: bash scripts/build-or-promote.sh frontend
+
+
+  deploy-staging:
+    name: Deploy to staging
+    needs: build-push
+    if: github.event_name == 'push' && github.ref_name == 'staging'
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: http://cargogrid-staging-alb-1054129987.eu-north-1.elb.amazonaws.com
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      REGISTRY: 397379012931.dkr.ecr.eu-north-1.amazonaws.com
+      TAG: ${{ github.sha }}
+      BUCKET: cargogrid-deploy-397379012931-eu-north-1-an
+    steps:
+    - uses: actions/checkout@v5
+
+    - uses: aws-actions/configure-aws-credentials@v4
+      with:
+        role-to-assume: arn:aws:iam::397379012931:role/GitHubActions-CargoGrid
+        aws-region: eu-north-1
+
+    - name: Write release info into bundle
+      run: printf 'REGISTRY=%s\nIMAGE_TAG=%s\n' "$REGISTRY" "$TAG" > deploy/release.env
+
+    - name: Upload bundle to S3
+      run: |
+        aws deploy push --application-name cargogrid \
+          --s3-location "s3://$BUCKET/cargogrid/$TAG.zip" \
+          --source deploy
+
+    - name: Start CodeDeploy deployment
+      id: deploy
+      run: |
+        id=$(aws deploy create-deployment \
+          --application-name cargogrid \
+          --deployment-group-name cargogrid-staging \
+          --s3-location bucket=$BUCKET,key=cargogrid/$TAG.zip,bundleType=zip \
+          --description "Commit $TAG" \
+          --query deploymentId --output text)
+        echo "id=$id" >> "$GITHUB_OUTPUT"
+        echo "Deployment $id started"
+
+    - name: Wait for deployment to finish
+      run: aws deploy wait deployment-successful --deployment-id "${{ steps.deploy.outputs.id }}"
