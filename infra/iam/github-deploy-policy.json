@@ -1,0 +1,32 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "UploadBundles",
+      "Effect": "Allow",
+      "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::cargogrid-deploy-397379012931-eu-north-1-an/*"
+    },
+    {
+      "Sid": "RegisterRevision",
+      "Effect": "Allow",
+      "Action": [
+        "codedeploy:RegisterApplicationRevision",
+        "codedeploy:GetApplicationRevision"
+      ],
+      "Resource": "arn:aws:codedeploy:eu-north-1:397379012931:application:cargogrid"
+    },
+    {
+      "Sid": "DeployToStaging",
+      "Effect": "Allow",
+      "Action": ["codedeploy:CreateDeployment", "codedeploy:GetDeployment"],
+      "Resource": "arn:aws:codedeploy:eu-north-1:397379012931:deploymentgroup:cargogrid/cargogrid-staging"
+    },
+    {
+      "Sid": "ReadDeploymentConfig",
+      "Effect": "Allow",
+      "Action": "codedeploy:GetDeploymentConfig",
+      "Resource": "arn:aws:codedeploy:eu-north-1:397379012931:deploymentconfig:*"
+    }
+  ]
+}
