@@ -109,7 +109,10 @@ jobs:
   deploy-staging:
     name: Deploy to staging
     needs: build-push
-    if: github.event_name == 'push' && github.ref_name == 'staging'
+    if:  >-
+        !cancelled() &&
+        needs.build-push.result == 'success' &&
+        github.event_name == 'push' && github.ref_name == 'staging'
     runs-on: ubuntu-latest
     environment:
       name: staging
@@ -156,6 +159,9 @@ jobs:
   api-tests-staging:
     name: Smoke & API tests (staging)
     needs: deploy-staging
+    if: >-
+        !cancelled() &&
+        needs.deploy-staging.result == 'success'
     runs-on: ubuntu-latest
     env:
       BASE_URL: http://cargogrid-staging-alb-1054129987.eu-north-1.elb.amazonaws.com
