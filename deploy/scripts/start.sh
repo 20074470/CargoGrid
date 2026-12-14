@@ -13,7 +13,7 @@ docker pull "$REGISTRY/cargogrid/frontend:$IMAGE_TAG"
 docker rm -f cargogrid-backend cargogrid-frontend 2>/dev/null || true
 
 docker run -d --name cargogrid-backend --restart unless-stopped \
--p 8001:8000 "$REGISTRY/cargogrid/backend:$IMAGE_TAG"
+-p 8000:8000 "$REGISTRY/cargogrid/backend:$IMAGE_TAG"
 docker run -d --name cargogrid-frontend --restart unless-stopped \
 -p 80:3000 "$REGISTRY/cargogrid/frontend:$IMAGE_TAG"
 
