@@ -152,3 +152,35 @@ jobs:
 
     - name: Wait for deployment to finish
       run: aws deploy wait deployment-successful --deployment-id "${{ steps.deploy.outputs.id }}"
+
+  api-tests-staging:
+    name: Smoke & API tests (staging)
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    env:
+      BASE_URL: http://cargogrid-staging-alb-1054129987.eu-north-1.elb.amazonaws.com
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Smoke test
+      run: |
+        curl -fsS --retry 5 --retry-delay 5 --retry-all-errors "$BASE_URL/api/health"
+        curl -fsS --retry 5 --retry-delay 5 --retry-all-errors -o /dev/null "$BASE_URL/"
+
+    - uses: actions/setup-node@v5
+      with:
+        node-version: "24"
+
+    - name: API tests (Newman)
+      run: >-
+        npx --yes newman run tests/api/cargogrid.postman_collection.json
+        --env-var "baseUrl=$BASE_URL"
+        --reporters cli,junit
+        --reporter-junit-export results/newman.xml
+
+    - name: Upload Newman report
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: newman-report
+        path: results/newman.xml
