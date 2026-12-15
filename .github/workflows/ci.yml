@@ -1,0 +1,192 @@
+name: CI
+
+on:
+  push:
+    branches: [dev, staging, main, "feature/**"]
+  pull_request:
+    branches: [dev, staging, main]
+
+jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+    steps:
+    - uses: actions/checkout@v5
+    - uses: dorny/paths-filter@v3
+      id: filter
+      with:
+        filters: |
+          backend:
+            - 'backend/**'
+            - '.github/workflows/**'
+          frontend:
+            - 'frontend/**'
+            - '.github/workflows/**'
+
+  backend-test:
+    name: Backend lint & Pytest
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+    - uses: actions/checkout@v5
+    - uses: actions/setup-python@v6
+      with:
+        python-version: "3.13"
+        cache: pip
+        cache-dependency-path: backend/requirements*.txt
+    - name: Install dependencies
+      run: pip install -r requirements.txt -r requirements-dev.txt
+    - name: Lint (ruff)
+      run: ruff check .
+    - name: Unit tests (pytest)
+      run: pytest -v
+
+  frontend-test:
+    name: Frontend Vitest & build
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+    - uses: actions/checkout@v5
+
+    - uses: actions/setup-node@v5
+      with:
+        node-version: "24"
+        cache: npm
+        cache-dependency-path: frontend/package-lock.json
+
+    - name: Install dependencies
+      run: npm ci
+
+    - name: Unit tests (Vitest)
+      run: npm test
+
+    - name: Production build
+      run: npm run build
+
+
+  build-push:
+    name: Build & push images
+    needs: [backend-test, frontend-test]
+    if: >-
+      !failure() && !cancelled() &&
+      github.event_name == 'push' &&
+      contains(fromJSON('["dev", "staging", "main"]'), github.ref_name)
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      REGISTRY: 397379012931.dkr.ecr.eu-north-1.amazonaws.com
+      TAG: ${{ github.sha }}
+    steps:
+    - uses: actions/checkout@v5
+
+    - uses: aws-actions/configure-aws-credentials@v4
+      with:
+        role-to-assume: arn:aws:iam::397379012931:role/GitHubActions-CargoGrid
+        aws-region: eu-north-1
+
+    - uses: aws-actions/amazon-ecr-login@v2
+
+    - name: Build or promote backend image
+      run: bash scripts/build-or-promote.sh backend
+
+    - name: Build or promote frontend image
+      run: bash scripts/build-or-promote.sh frontend
+
+
+  deploy-staging:
+    name: Deploy to staging
+    needs: build-push
+    if:  >-
+        !cancelled() &&
+        needs.build-push.result == 'success' &&
+        github.event_name == 'push' && github.ref_name == 'staging'
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: http://cargogrid-staging-alb-1054129987.eu-north-1.elb.amazonaws.com
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      REGISTRY: 397379012931.dkr.ecr.eu-north-1.amazonaws.com
+      TAG: ${{ github.sha }}
+      BUCKET: cargogrid-deploy-397379012931-eu-north-1-an
+    steps:
+    - uses: actions/checkout@v5
+
+    - uses: aws-actions/configure-aws-credentials@v4
+      with:
+        role-to-assume: arn:aws:iam::397379012931:role/GitHubActions-CargoGrid-Deploy
+        aws-region: eu-north-1
+
+    - name: Write release info into bundle
+      run: printf 'REGISTRY=%s\nIMAGE_TAG=%s\n' "$REGISTRY" "$TAG" > deploy/release.env
+
+    - name: Upload bundle to S3
+      run: |
+        aws deploy push --application-name cargogrid \
+          --s3-location "s3://$BUCKET/cargogrid/$TAG.zip" \
+          --source deploy
+
+    - name: Start CodeDeploy deployment
+      id: deploy
+      run: |
+        id=$(aws deploy create-deployment \
+          --application-name cargogrid \
+          --deployment-group-name cargogrid-staging \
+          --s3-location bucket=$BUCKET,key=cargogrid/$TAG.zip,bundleType=zip \
+          --description "Commit $TAG" \
+          --query deploymentId --output text)
+        echo "id=$id" >> "$GITHUB_OUTPUT"
+        echo "Deployment $id started"
+
+    - name: Wait for deployment to finish
+      run: aws deploy wait deployment-successful --deployment-id "${{ steps.deploy.outputs.id }}"
+
+  api-tests-staging:
+    name: Smoke & API tests (staging)
+    needs: deploy-staging
+    if: >-
+        !cancelled() &&
+        needs.deploy-staging.result == 'success'
+    runs-on: ubuntu-latest
+    env:
+      BASE_URL: http://cargogrid-staging-alb-1054129987.eu-north-1.elb.amazonaws.com
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Smoke test
+      run: |
+        curl -fsS --retry 5 --retry-delay 5 --retry-all-errors "$BASE_URL/api/health"
+        curl -fsS --retry 5 --retry-delay 5 --retry-all-errors -o /dev/null "$BASE_URL/"
+
+    - uses: actions/setup-node@v5
+      with:
+        node-version: "24"
+
+    - name: API tests (Newman)
+      run: >-
+        npx --yes newman run tests/api/cargogrid.postman_collection.json
+        --env-var "baseUrl=$BASE_URL"
+        --reporters cli,junit
+        --reporter-junit-export results/newman.xml
+
+    - name: Upload Newman report
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: newman-report
+        path: results/newman.xml

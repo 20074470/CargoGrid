@@ -1,0 +1,75 @@
+{
+  "info": {
+    "name": "CargoGrid API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "API health",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/health" },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('reports healthy', () => pm.expect(pm.response.json().status).to.eql('healthy'));",
+              "pm.test('identifies the API service', () => pm.expect(pm.response.json().service).to.eql('cargogrid-api'));",
+              "pm.test('responds within 1s', () => pm.expect(pm.response.responseTime).to.be.below(1000));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unknown API route is handled by the backend",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/does-not-exist" },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 404', () => pm.response.to.have.status(404));",
+              "pm.test('404 comes from FastAPI, proving /api/* routing', () => pm.expect(pm.response.json().detail).to.eql('Not Found'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dispatch console page",
+      "request": { "method": "GET", "url": "{{baseUrl}}/" },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('serves the CargoGrid frontend', () => pm.expect(pm.response.text()).to.include('CargoGrid'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Database tier (PostGIS)",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/db-health" },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('database is healthy', () => pm.expect(pm.response.json().status).to.eql('healthy'));",
+              "pm.test('PostGIS is installed', () => pm.expect(pm.response.json().postgis).to.match(/^\\d+\\.\\d+/));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
