@@ -129,7 +129,7 @@ jobs:
 
     - uses: aws-actions/configure-aws-credentials@v4
       with:
-        role-to-assume: arn:aws:iam::397379012931:role/GitHubActions-CargoGrid
+        role-to-assume: arn:aws:iam::397379012931:role/GitHubActions-CargoGrid-Deploy
         aws-region: eu-north-1
 
     - name: Write release info into bundle
