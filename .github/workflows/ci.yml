@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [dev, staging, main, "feature/**"]
+    branches: [develop, main, "feature/**"]
   pull_request:
-    branches: [dev, staging, main]
+    branches: [develop, main]
 
 jobs:
   changes:
@@ -81,7 +81,7 @@ jobs:
     if: >-
       !failure() && !cancelled() &&
       github.event_name == 'push' &&
-      contains(fromJSON('["dev", "staging", "main"]'), github.ref_name)
+      contains(fromJSON('["develop", "main"]'), github.ref_name)
     runs-on: ubuntu-latest
     permissions:
       id-token: write
@@ -112,7 +112,7 @@ jobs:
     if:  >-
         !cancelled() &&
         needs.build-push.result == 'success' &&
-        github.event_name == 'push' && github.ref_name == 'staging'
+        github.event_name == 'push' && github.ref_name == 'main'
     runs-on: ubuntu-latest
     environment:
       name: staging
