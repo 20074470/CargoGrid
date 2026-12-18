@@ -5,19 +5,18 @@ Stand-in CargoGrid app (FastAPI backend + Nuxt 3 frontend) used to demonstrate a
 
 | Branch | Pipeline |
 |---|---|
-| `dev` | [![CI dev](https://github.com/20074470/CargoGrid/actions/workflows/ci.yml/badge.svg?branch=dev&event=push)](https://github.com/20074470/CargoGrid/actions/workflows/ci.yml?query=branch%3Adev) |
-| `staging`  | [![CI staging](https://github.com/20074470/CargoGrid/actions/workflows/ci.yml/badge.svg?branch=staging&event=push)](https://github.com/20074470/CargoGrid/actions/workflows/ci.yml?query=branch%3Astaging) |
+| `develop` | [![CI develop](https://github.com/20074470/CargoGrid/actions/workflows/ci.yml/badge.svg?branch=develop&event=push)](https://github.com/20074470/CargoGrid/actions/workflows/ci.yml?query=branch%3Adevelop) |
 | `main` | [![CI main](https://github.com/20074470/CargoGrid/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/20074470/CargoGrid/actions/workflows/ci.yml?query=branch%3Amain) |
 
 
 ## Pipeline
 1. **CI** on every push and PR: ruff + pytest, Vitest + Nuxt build (path-filtered per service)
 2. **Build**: Docker images to ECR tagged with the commit SHA. They are built once and promoted by re-tagging
-3. **Deploy** (push to `staging`): CodeDeploy rolling one instance at a time with auto-rollback on failed health check
+3. **Deploy** (push to `main`): CodeDeploy rolling one instance at a time with auto-rollback on failed health check
 4. **Verify**: smoke test + Newman API tests against staging
 
 ## Branching
-`feature/*` `fix/*` `chore/*` → `dev` → `staging` → `main` (`hotfix/*` → `main`, then back-merge to `dev`).
+`feature/*` `fix/*` `chore/*` → `develop` → `main` (`hotfix/*` → `main`, then back-merge to `develop`).
 All long-lived branches need a PR, 1 approval and passing checks.
 
 ## Repository layout
