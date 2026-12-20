@@ -11,9 +11,7 @@
         "StringEquals": {
           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
           "token.actions.githubusercontent.com:sub": [
-            "repo:20074470@255190523/CargoGrid@1493857679:ref:refs/heads/dev",
             "repo:20074470@255190523/CargoGrid@1493857679:ref:refs/heads/develop",
-            "repo:20074470@255190523/CargoGrid@1493857679:ref:refs/heads/staging",
             "repo:20074470@255190523/CargoGrid@1493857679:ref:refs/heads/main"
           ]
         }
